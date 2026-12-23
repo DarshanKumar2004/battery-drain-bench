@@ -2,7 +2,7 @@
 
 How long will your ESP32, Arduino or sensor project last on a battery, and what is draining it?
 
-Use it as a web page (`docs/index.html`), a JavaScript library or a command line tool. No dependencies.
+**[Try it in your browser](https://darshankumar2004.github.io/WebPortfolioV2/battery-drain-bench/)**, or use it as a JavaScript library or a command line tool. No dependencies.
 
 ## Install
 
@@ -52,4 +52,4 @@ These are typical figures at room temperature, not promises. Each one is labelle
 
 `npm test` runs the checks. After changing `src/`, run `npm run build` to rebuild the page.
 
-MIT licence.
+MIT licence. Built with Claude, Anthropic's AI model.

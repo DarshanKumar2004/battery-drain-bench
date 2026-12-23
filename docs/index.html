@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Battery drain bench</title>
+<meta name="claude:search" content="A battery life calculator for ESP32, Arduino, Pico and sensor node projects. Pick a board, battery, regulator and sensors, set the wake and sleep cycle, and see how long the battery lasts, a ranked list of what drains it, supply voltage warnings and the changes that help most. Steel and black instrument look with one large readout. Also known as a power budget or deep sleep calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--ink:light-dark(#0d0f11,#eef1f3);--soft:light-dark(#3f484f,#aab3ba);--line:light-dark(#9aa5ad,#434b52);--field:light-dark(#fff,#0d0f11);--red:#e8251a;--warn:light-dark(#b3140b,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h2{font-size:24px}h3{font-size:18px}p{margin:0;max-width:68ch}a{color:inherit}
+.top{display:grid;grid-template-columns:minmax(0,1fr)}
+.read{background:#0d0f11;color:#fff;padding:28px max(4vw,16px) 32px;color-scheme:dark}
+.read h1{font-size:20px;color:#b9c2c9}
+.big{font-size:clamp(54px,11vw,104px);margin:18px 0 6px;letter-spacing:-.02em}
+.read p{color:#c9d1d7}
+#warn{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+#warn li{padding:10px 12px;background:#24292e;color:#fff;font-size:15px}
+#warn .bad{background:var(--red);background:#b81a11}
+.read h2{font-size:18px;margin:26px 0 10px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:7px 0;font-size:15px}
+.bar i{grid-column:1/-1;height:10px;background:#2b3136;display:block}.bar i b{display:block;height:100%;background:#aab4bc;min-width:2px;border-radius:0 4px 4px 0}
+.bar:first-child i b{background:var(--red)}.bar span:nth-child(2){font-variant-numeric:tabular-nums;color:#c9d1d7}
+.set{padding:28px max(4vw,16px) 36px;display:grid;gap:26px;align-content:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+label,.lab{display:block;font-size:14px;color:var(--soft)}
+input,select,button{font:inherit;color:var(--ink)}
+input:not([type=checkbox]),select{font-size:16px;width:100%;height:44px;padding:0 10px;margin-top:4px;border:1px solid var(--line);background:var(--field);border-radius:3px}
+button{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:transparent;border-radius:3px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}button:disabled{opacity:.4;pointer-events:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.duo{display:flex;gap:6px}.duo select{width:auto;flex:none}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));column-gap:14px}
+.checks label{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red);margin:0;flex:none}
+.step{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end;padding:8px 0}
+.step button{padding:0;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+.small{font-size:14px;color:var(--soft)}
+.band{padding:36px max(4vw,16px);border-top:1px solid var(--line);display:grid;gap:18px}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.fix strong{font:600 22px "Inter Tight",Inter,sans-serif}
+svg{display:block;width:100%;height:240px}svg text{font:13px Inter,sans-serif;fill:var(--soft)}
+#mini{position:sticky;top:0;z-index:2;background:#0d0f11;color:#fff;padding:8px max(4vw,16px);font-weight:600;display:flex;justify-content:space-between;gap:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:8px 12px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+details>summary{cursor:pointer;min-height:44px;font:600 20px "Inter Tight",Inter,sans-serif;display:flex;align-items:center}details>summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"−"}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}#mini{display:none}.read>div{position:sticky;top:24px}}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;border-top:1px solid var(--line);padding:12px 0}.step>:nth-child(1){grid-column:1/-1}.step>:nth-child(2){grid-column:1/-1}.fix{grid-template-columns:minmax(0,1fr) auto}.fix>:first-child{grid-column:1/-1}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
+</style></head><body>
+<main>
+<div class="top">
+<section class="read" aria-label="Result"><div>
+<h1>Battery drain bench</h1>
+<div class="big" id="life" aria-live="polite"></div>
+<p id="sum"></p>
+<ul id="warn"></ul>
+<h2>What drains it</h2><div id="bars"></div>
+</div></section>
+<div>
+<div id="mini"><span>Lasts</span><span id="life2"></span></div>
+<section class="set" id="form">
+<div class="head"><h2>Your project</h2><div class="row"><button id="undo">Undo</button><button id="copy">Copy summary</button><button id="reset">Start over</button></div></div>
+<div class="grid">
+<label>Board<select id="board"></select></label>
+<label>Battery<select id="batt"></select></label>
+<label>Capacity, mAh<input id="cap" type="number" min="1" step="any" inputmode="decimal"></label>
+<label id="regbox">Regulator<select id="reg"></select></label>
+<label>Usable capacity, %<input id="usable" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
+<label>Self-discharge, % a year<input id="loss" type="number" min="0" max="99" step="any" inputmode="decimal"></label>
+</div>
+<div><h3>Always connected</h3><div class="checks" id="parts"></div>
+<div class="checks"><label style="grid-column:1/-1"><input type="checkbox" id="gate">Sensor power is cut while asleep</label></div></div>
+<div class="grid">
+<div><label for="every">Wakes up every</label><div class="duo"><input id="every" type="number" min="0" step="any" inputmode="decimal"><select id="unit" aria-label="Wake interval unit"><option value="1">seconds</option><option value="60">minutes</option><option value="3600">hours</option></select></div></div>
+<label>Board sleep current, µA<input id="sleep" type="number" min="0" step="any" inputmode="decimal"><span class="small" id="sleepnote"></span></label>
+</div>
+<div><h3>Each time it wakes</h3><div id="steps"></div><button id="add">Add a step</button></div>
+</section></div></div>
+
+<section class="band"><h2>What would help most</h2><div id="fixes"></div></section>
+
+<section class="band"><h2>One wake and sleep cycle</h2>
+<p>Battery current through one cycle. Each line up is ten times more current. The sleep section is shortened to fit.</p>
+<svg id="plot" role="img" aria-label="Current through one cycle"></svg><p id="tip" class="small" aria-live="polite"></p></section>
+
+<section class="band"><h2>Work back from a target</h2>
+<div class="grid" style="align-items:start"><label style="max-width:240px">I want it to last, months<input id="goal" type="number" min="0.1" step="any" value="12" inputmode="decimal"></label>
+<div><span class="lab">Battery needed at this wake interval</span><div class="big" id="need" style="font-size:36px;margin:6px 0"></div></div>
+<div><span class="lab">Or, with this battery, wake every</span><div class="big" id="slow" style="font-size:36px;margin:6px 0"></div></div></div></section>
+
+<section class="band"><details id="srcs"><summary>Where the numbers come from</summary>
+<p style="margin:8px 0 16px">These are typical figures at room temperature. Datasheet and measured values link to their source. Estimates are my own working figures, so check those first. Boards vary, so put a meter in series and type your real sleep current into the box above.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Figure used</th><th>Basis</th></tr></thead><tbody id="src"></tbody></table></div>
+<h3 style="margin:24px 0 8px">How it is worked out</h3>
+<p>Each step's current times its length, plus sleep, standby and regulator current, gives the drain per day. The usable part of the battery is divided by that, with self-discharge compounding over time. Linear regulators pass current through one to one. The buck-boost option converts by power at 90%. Wi-Fi steps assume 20% of the time sending and the rest receiving. LoRa steps assume +13 dBm. Cold weather and ageing are not included.</p></details></section>
+</main>
+<script>
+// Battery life model. Currents in mA unless the name says uA. Time in seconds.
+// src: d = datasheet, m = measured by a third party, e = estimate.
+const U = {
+  esp32: 'https://documentation.espressif.com/esp32_datasheet_en.pdf',
+  c3: 'https://www.scs.stanford.edu/~zyedidia/docs/pcb/esp32_c3_datasheet.pdf',
+  e8266: 'https://documentation.espressif.com/0a-esp8266ex_datasheet_en.html',
+  luc: 'https://lucidar.me/en/esp32/power-consumption-of-esp32/',
+  gri: 'https://github.com/grillbaer/esp32-power-consumption-test',
+  spark: 'https://learn.sparkfun.com/tutorials/reducing-arduino-power-consumption/all',
+  pico: 'https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf',
+  pico2: 'https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008299-DS-3-pico-2-datasheet.pdf',
+  nrf: 'https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/keyfeatures_html5.html',
+  sx: 'https://cdn.sparkfun.com/assets/7/7/3/2/2/SX1276_Datasheet.pdf',
+  bme: 'https://raw.githubusercontent.com/d2r2/go-bsbmp/master/docs/BST-BME280_DS001-12.pdf',
+  ds18: 'https://www.analog.com/media/en/knowledge-bundles/ds18b20.md',
+  mcp: 'https://www.farnell.com/datasheets/1784514.pdf',
+  ams: 'https://wiki.adom.inc/kyle/ams1117',
+  am312: 'https://forum.mysensors.org/topic/3658/pir-am312',
+  e91: 'https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf',
+  l91: 'https://data.energizer.com/pdfs/L91.pdf'
+};
+// vmin/vmax: supply range at the board's own input. own: has its own regulator, so currents are already at the input.
+const BOARDS = {
+  esp32: {n:'ESP32 module, bare', sleep:10, cpu:50, wifi:[240,100], ble:130, vmin:3.0, vmax:3.6, radio:'wifi'},
+  devkit: {n:'ESP32-DevKitC V4', sleep:3800, cpu:65, wifi:[240,100], ble:130, vmin:4.4, vmax:12, radio:'wifi', own:1, bare:'esp32'},
+  nodemcu: {n:'NodeMCU ESP-32S', sleep:4700, cpu:64.6, wifi:[240,100], ble:130, vmin:4.4, vmax:12, radio:'wifi', own:1, bare:'esp32'},
+  lolin: {n:'LOLIN32 V1.0.0', sleep:130, cpu:55.7, wifi:[240,100], ble:130, vmin:3.4, vmax:5.5, radio:'wifi', own:1, bare:'esp32'},
+  firebeetle: {n:'FireBeetle ESP32 (DFR0478)', sleep:10, cpu:56, wifi:[240,100], ble:130, vmin:3.4, vmax:5.5, radio:'wifi', own:1},
+  c3: {n:'ESP32-C3 module, bare', sleep:5, cpu:28, wifi:[335,84], vmin:3.0, vmax:3.6, radio:'wifi'},
+  e8266: {n:'ESP8266 module, bare', sleep:20, cpu:15, wifi:[170,56], vmin:2.5, vmax:3.6, radio:'wifi'},
+  nrf: {n:'nRF52840, bare', sleep:1.5, cpu:3.3, ble:8.1, vmin:1.7, vmax:3.6, radio:'ble'},
+  m328: {n:'ATmega328P, bare, 3.3 V 8 MHz', sleep:6, cpu:4, vmin:2.7, vmax:5.5, radio:'lora'},
+  uno: {n:'Arduino Uno', sleep:30000, cpu:45, vmin:7, vmax:12, radio:'lora', own:1, bare:'m328'},
+  pico: {n:'Raspberry Pi Pico', sleep:1300, cpu:25, vmin:1.8, vmax:5.5, radio:'lora', own:1, at:5},
+  pico2: {n:'Raspberry Pi Pico 2', sleep:148, cpu:12.4, vmin:1.8, vmax:5.5, radio:'lora', own:1, at:5}
+};
+const BATTS = {
+  li18650: {n:'18650 Li-ion, 1 cell', cap:3000, v:3.7, full:4.2, empty:3.0, loss:20, pulse:3000},
+  lipo: {n:'LiPo pouch, 1 cell', cap:1000, v:3.7, full:4.2, empty:3.0, loss:25, pulse:1000},
+  lfp: {n:'18650 LiFePO4, 1 cell', cap:1500, v:3.2, full:3.6, empty:2.5, loss:20, pulse:3000},
+  aa2: {n:'2 × AA alkaline', cap:2500, v:3.0, full:3.2, empty:1.8, loss:3, pulse:1000},
+  aa3: {n:'3 × AA alkaline', cap:2500, v:4.5, full:4.8, empty:2.7, loss:3, pulse:1000},
+  aa4: {n:'4 × AA alkaline', cap:2500, v:6.0, full:6.4, empty:3.6, loss:3, pulse:1000},
+  l912: {n:'2 × AA lithium (L91)', cap:3000, v:3.0, full:3.6, empty:2.4, loss:1, pulse:2000},
+  cr2032: {n:'CR2032 coin cell', cap:220, v:3.0, full:3.3, empty:2.0, loss:1, pulse:15},
+  v9: {n:'9 V alkaline block', cap:500, v:9, full:9.6, empty:6, loss:3, pulse:300}
+};
+const REGS = {
+  none: {n:'None, battery straight to 3.3 V pin', iq:0, drop:0, vin:99, max:1e9},
+  mcp1700: {n:'MCP1700 LDO', iq:0.0016, drop:0.178, vin:6, max:250},
+  ht7333: {n:'HT7333 LDO', iq:0.004, drop:0.17, vin:12, max:250},
+  ams1117: {n:'AMS1117 LDO', iq:5, drop:1.1, vin:15, max:800},
+  bb: {n:'Buck-boost converter, 90%', iq:0.015, drop:0, vin:5.5, max:1000, eff:0.9}
+};
+// on: extra mA in the "read sensors" step. off: uA at all other times while powered. fixed: cannot be switched off.
+const PARTS = {
+  bme280: {n:'BME280', on:0.714, off:0.1},
+  ds18b20: {n:'DS18B20', on:1, off:0.75},
+  dht22: {n:'DHT22', on:2.5, off:50},
+  pir: {n:'AM312 motion sensor', on:0, off:14.2, fixed:1},
+  soil: {n:'Capacitive soil probe', on:5, off:5000},
+  oled: {n:'0.96 in OLED, on while reading', on:20, off:10},
+  gps: {n:'GPS receiver, always on', on:0, off:40000},
+  led: {n:'Power LED, always lit', on:0, off:1500, fixed:1}
+};
+const LORA = 29, TXSHARE = 0.2, YEAR = 365.25;
+
+// Boards, batteries and regulators can be an id from the lists above or your own object of the same shape.
+const pick = (list, k) => typeof k === 'object' ? k : list[k];
+
+function stepMa(s, p) {
+  const b = pick(BOARDS, s.board);
+  if (p.ma != null) return p.ma;
+  if (p.kind === 'wifi' && b.wifi) return b.wifi[1] + TXSHARE * (b.wifi[0] - b.wifi[1]);
+  if (p.kind === 'ble' && b.ble) return b.ble;
+  if (p.kind === 'lora') return b.cpu + LORA;
+  if (p.kind === 'sens') return b.cpu + s.parts.reduce((a, k) => a + pick(PARTS, k).on, 0);
+  return b.cpu;
+}
+function peakMa(s) {
+  const b = pick(BOARDS, s.board);
+  return Math.max(0, ...s.steps.map(p => p.ma == null && p.kind === 'wifi' && b.wifi ? b.wifi[0] : stepMa(s, p)));
+}
+function calc(s) {
+  const b = pick(BOARDS, s.board), bat = pick(BATTS, s.batt), reg = b.own ? REGS.none : pick(REGS, s.reg);
+  const scale = b.own ? (b.at ? b.at / bat.v : 1) : reg.eff ? 3.3 / (bat.v * reg.eff) : 1;
+  const steps = s.steps.map(p => ({name: p.name, s: Math.max(0, p.s), ma: stepMa(s, p) * scale}));
+  const awake = steps.reduce((a, p) => a + p.s, 0);
+  const cycle = Math.max(s.every, awake, 0.001), asleep = cycle - awake;
+  const perDay = 86400 / cycle, h = 1 / 3600;
+  const sleepMa = (s.sleep == null ? b.sleep : s.sleep) / 1000 * scale;
+  const drains = steps.map(p => ({n: p.name, d: p.ma * p.s * h * perDay, k: 'step'}));
+  drains.push({n: b.own ? 'Board while asleep' : 'Chip while asleep', d: sleepMa * asleep * h * perDay, k: 'sleep'});
+  // An idle sensor draws its standby current in every step; if gated, only while awake.
+  let idle = 0;
+  for (const k of s.parts) {
+    const p = pick(PARTS, k), sec = s.gate && !p.fixed ? awake : cycle;
+    const d = p.off / 1000 * scale * sec * h * perDay;
+    if (!(s.gate && !p.fixed)) idle += p.off / 1000 * scale;
+    drains.push({n: p.n + (p.fixed ? '' : ' on standby'), d, k: 'part', id: k});
+  }
+  if (reg.iq) drains.push({n: reg.n.split(',')[0] + ' overhead', d: reg.iq * 24, k: 'reg'});
+  const D = drains.reduce((a, x) => a + x.d, 0);
+  const C = s.cap * s.usable / 100;
+  const kd = -Math.log(1 - Math.min(99, Math.max(0, s.loss)) / 100) / YEAR; // self-discharge per day
+  const days = D <= 0 ? Infinity : kd > 0 ? Math.log(1 + kd * C / D) / kd : C / D;
+  if (kd > 0 && isFinite(days)) drains.push({n: 'Battery self-discharge', d: Math.max(0, C / days - D), k: 'self'});
+  drains.sort((x, y) => y.d - x.d);
+  const total = drains.reduce((a, x) => a + x.d, 0);
+  return {days, drains, total, avg: D / 24, awake, asleep, cycle, steps, floor: sleepMa + idle + reg.iq, C, peak: peakMa(s) * scale};
+}
+function check(s) {
+  const b = pick(BOARDS, s.board), bat = pick(BATTS, s.batt), reg = b.own ? REGS.none : pick(REGS, s.reg), r = calc(s), out = [];
+  const bad = t => out.push({bad: 1, t}), note = t => out.push({bad: 0, t});
+  const v = x => x.toFixed(1) + ' V', drop = reg.eff ? 0 : reg.drop;
+  if (r.awake > s.every) bad('The awake steps take longer than the wake interval, so it never sleeps.');
+  if (r.peak > bat.pulse) bad(`Peaks of about ${Math.round(r.peak)} mA are more than this battery can deliver (about ${bat.pulse} mA). It will brown out and reset.`);
+  if (!b.own && peakMa(s) > reg.max) bad(`Peaks of about ${Math.round(peakMa(s))} mA are over the ${reg.n.split(' ')[0]}'s ${reg.max} mA rating.`);
+  if (!b.own && bat.full > reg.vin) bad(`A full battery is ${v(bat.full)}, over this regulator's ${v(reg.vin)} input limit.`);
+  if ((b.own || s.reg === 'none') && bat.full > b.vmax + 0.01) bad(`A full battery is ${v(bat.full)}, over the board's ${v(b.vmax)} limit.`);
+  if (!reg.eff && bat.v - drop < b.vmin) bad(`The board needs about ${v(b.vmin + drop)} in and this battery sits near ${v(bat.v)}. It may run erratically or not start.`);
+  else if (!reg.eff && bat.empty - drop < b.vmin) note(`The supply gets too low at about ${v(b.vmin + drop)}, before the battery is empty at ${v(bat.empty)}. The usable capacity setting should allow for that.`);
+  return out;
+}
+const clone = s => JSON.parse(JSON.stringify(s));
+function bestReg(s) {
+  let best = null;
+  for (const k in REGS) {
+    const t = clone(s); t.reg = k;
+    if (check(t).some(c => c.bad)) continue;
+    const d = calc(t).days;
+    if (!best || d > best.d * 1.001) best = {k, d};
+  }
+  return best && best.k;
+}
+function fixes(s) {
+  const b = pick(BOARDS, s.board), base = calc(s), out = [];
+  const add = (t, f) => { const n = clone(s); if (f(n) === false) return; const d = calc(n).days; if (d > base.days * 1.05) out.push({t, s: n, days: d, x: d / base.days, bad: check(n).some(c => c.bad)}); };
+  if (b.own && b.bare) for (const g of [b.bare]) add('', n => { n.board = g; n.sleep = null; const k = bestReg(n); if (!k) return false; n.reg = k; });
+  const o = out[0]; if (o) o.t = `Swap the dev board for a bare ${pick(BOARDS, o.s.board).n.split(',')[0]}` + (o.s.reg === 'none' ? '' : ` plus ${REGS[o.s.reg].n.split(',')[0]}`);
+  if (!b.own) { const k = bestReg(s); if (k && k !== s.reg) add(k === 'none' ? 'Drop the regulator and run straight from the battery' : `Change the regulator to ${REGS[k].n.split(',')[0]}`, n => { n.reg = k; }); }
+  if (!s.gate && s.parts.some(k => !pick(PARTS, k).fixed)) add('Cut sensor power while asleep, using a MOSFET or a spare pin', n => { n.gate = true; });
+  if (s.parts.includes('led')) add('Remove the power LED', n => { n.parts = n.parts.filter(k => k !== 'led'); });
+  if (s.every > base.awake) add('Wake half as often', n => { n.every *= 2; });
+  const i = s.steps.reduce((m, p, j) => base.steps[j].ma * base.steps[j].s > base.steps[m].ma * base.steps[m].s ? j : m, 0);
+  if (s.steps[i]) add(`Halve the time spent on “${s.steps[i].name}”`, n => { n.steps[i].s /= 2; });
+  return out.filter(x => !x.bad || check(s).some(c => c.bad)).sort((x, y) => y.days - x.days).slice(0, 4);
+}
+function target(s, days) {
+  const D = calc(s), kd = -Math.log(1 - Math.min(99, Math.max(0, s.loss)) / 100) / YEAR;
+  const need = D.avg * 24 * (kd > 0 ? (Math.exp(kd * days) - 1) / kd : days) / (s.usable / 100);
+  const life = e => { const t = clone(s); t.every = e; return calc(t).days; };
+  const max = 7 * 86400;
+  let lo = Math.max(D.awake, 1), hi = max, every = null;
+  if (life(lo) >= days) every = lo;
+  else if (life(hi) >= days) { for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; life(m) >= days ? hi = m : lo = m; } every = hi; }
+  return {need, every};
+}
+const START = {board:'devkit', batt:'li18650', cap:3000, usable:80, loss:20, reg:'mcp1700', every:900, sleep:null, gate:false, parts:['bme280'],
+  steps:[{name:'Boot', kind:'cpu', s:0.5, ma:null}, {name:'Read sensors', kind:'sens', s:0.2, ma:null}, {name:'Send over Wi-Fi', kind:'wifi', s:3, ma:null}]};
+
+// Fills in defaults and rejects anything it does not know, so a typo cannot give a silent wrong answer.
+function project(o) {
+  const s = Object.assign({board: 'esp32', batt: 'li18650', reg: 'mcp1700', usable: 80, every: 900, sleep: null, gate: false, parts: [], steps: []}, clone(o));
+  for (const [f, list] of [['board', BOARDS], ['batt', BATTS], ['reg', REGS]]) if (!s[f] || typeof s[f] !== 'object' && !Object.hasOwn(list, s[f])) throw new Error(`Unknown ${f} "${s[f]}". Known: ${Object.keys(list).join(', ')}`);
+  for (const k of s.parts) if (!k || typeof k !== 'object' && !Object.hasOwn(PARTS, k)) throw new Error(`Unknown part "${k}". Known: ${Object.keys(PARTS).join(', ')}`);
+  const bat = pick(BATTS, s.batt), b = pick(BOARDS, s.board);
+  s.cap ??= bat.cap; s.loss ??= bat.loss;
+  s.steps = s.steps.map(p => Object.assign({name: 'Step', kind: 'cpu', ma: null}, p));
+  for (const p of s.steps) {
+    if (!['cpu', 'sens', 'wifi', 'ble', 'lora'].includes(p.kind)) throw new Error(`Step "${p.name}": unknown kind "${p.kind}"`);
+    if (p.ma == null && (p.kind === 'wifi' || p.kind === 'ble') && !b[p.kind]) throw new Error(`Step "${p.name}": this board has no ${p.kind} radio. Give the step its own ma.`);
+    if (!(p.s >= 0) || p.ma != null && !(p.ma >= 0)) throw new Error(`Step "${p.name}": s and ma must be zero or more`);
+  }
+  if (!(s.cap > 0) || !(s.usable > 0 && s.usable <= 100) || !(s.loss >= 0 && s.loss < 100) || !(s.every >= 0) || s.sleep != null && !(s.sleep >= 0)) throw new Error('cap, usable, loss, every or sleep is out of range');
+  return s;
+}
+const estimate = o => calc(project(o));
+const warnings = o => check(project(o)).map(c => ({serious: !!c.bad, text: c.t}));
+const improvements = o => fixes(project(o)).map(f => ({text: f.t, days: f.days, times: f.x, project: f.s}));
+const forTarget = (o, days) => target(project(o), days);
+
+
+
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const KEY = 'drain-bench-1', KINDS = {cpu:'Processor only', sens:'Reading sensors', wifi:'Wi-Fi', ble:'Bluetooth LE', lora:'LoRa (SX1276)'};
+let S = clone(START), past = [], unit = null, lastField = '';
+const num = (x, d = 3) => +x === 0 ? '0' : Number((+x).toPrecision(d)).toLocaleString('en', {maximumFractionDigits: 6});
+const span = d => !isFinite(d) ? 'Forever' : d > 7305 ? 'Over 20 years' : d >= 730 ? num(d / YEAR, 2) + ' years' : d >= 90 ? Math.round(d / 30.44) + ' months' : d >= 3 ? Math.round(d) + ' days' : num(d * 24, 2) + ' hours';
+const secs = s => s >= 7200 ? num(s / 3600) + ' hours' : s >= 120 ? num(s / 60) + ' minutes' : num(s) + ' seconds';
+const amp = m => m >= 1 ? num(m) + ' mA' : num(m * 1000) + ' µA';
+const opts = o => Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v.n)}</option>`).join('');
+$('board').innerHTML = opts(BOARDS); $('batt').innerHTML = opts(BATTS); $('reg').innerHTML = opts(REGS);
+$('parts').innerHTML = Object.entries(PARTS).map(([k, p]) => `<label><input type="checkbox" id="p-${k}" data-part="${k}">${esc(p.n)}</label>`).join('');
+
+function kinds() { const b = BOARDS[S.board]; return Object.keys(KINDS).filter(k => !(k === 'wifi' && !b.wifi || k === 'ble' && !b.ble)); }
+function form() {
+  const b = BOARDS[S.board];
+  for (const k of ['board', 'batt', 'cap', 'usable', 'loss', 'reg']) $(k).value = S[k];
+  $('reg').disabled = !!b.own; $('regbox').firstChild.data = 'Regulator';
+  $('reg').options[0].text = b.own ? 'Built into the board' : REGS.none.n; if (b.own) $('reg').value = 'none';
+  unit = unit || (S.every >= 3600 ? 3600 : S.every >= 60 ? 60 : 1); $('unit').value = unit; $('every').value = +(S.every / unit).toPrecision(6);
+  $('sleep').value = S.sleep == null ? b.sleep : S.sleep;
+  $('sleepnote').textContent = S.sleep == null ? (b.at ? 'At 5 V input. ' : '') + 'Type your own if you have measured it.' : `Your figure. The listed one is ${num(b.sleep)} µA.`;
+  $('gate').checked = S.gate;
+  for (const k in PARTS) $('p-' + k).checked = S.parts.includes(k);
+  $('steps').innerHTML = S.steps.map((p, i) => `<div class="step"><label>Step<input id="s${i}-name" value="${esc(p.name)}" maxlength="40"></label>
+<label>Doing<select id="s${i}-kind">${kinds().map(k => `<option value="${k}"${p.ma == null && p.kind === k ? ' selected' : ''}>${KINDS[k]}</option>`).join('')}<option value="own"${p.ma != null ? ' selected' : ''}>My own figure</option></select></label>
+<label>Seconds<input id="s${i}-s" type="number" min="0" step="any" inputmode="decimal" value="${p.s}"></label>
+<label>mA<input id="s${i}-ma" type="number" min="0" step="any" inputmode="decimal" value="${+stepMa(S, p).toPrecision(4)}"></label>
+<button id="s${i}-del" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('');
+}
+let F = [];
+function show() {
+  const r = calc(S), w = check(S);
+  $('life').textContent = $('life2').textContent = span(r.days);
+  $('sum').textContent = `Average draw ${amp(r.avg)}. Awake ${secs(r.awake)} out of every ${secs(r.cycle)}.`;
+  $('warn').innerHTML = w.map(x => `<li class="${x.bad ? 'bad' : ''}">${x.bad ? 'Problem: ' : 'Note: '}${esc(x.t)}</li>`).join('');
+  $('bars').innerHTML = r.drains.filter(d => d.d > 0).map(d => { const p = d.d / r.total * 100; return `<div class="bar"><span>${esc(d.n)}</span><span>${p < .1 ? '<0.1' : p >= 10 ? Math.round(p) : p.toFixed(1)}%, ${num(d.d, 2)} mAh a day</span><i><b style="width:${p}%"></b></i></div>`; }).join('');
+  F = fixes(S);
+  $('fixes').innerHTML = F.length ? F.map((f, i) => `<div class="fix"><span>${esc(f.t)}</span><strong>${span(f.days)}</strong><button id="fix${i}" aria-label="Apply: ${esc(f.t)}">Apply</button></div>`).join('') : '<p>No single change here adds more than 5%. A bigger battery is the main option left.</p>';
+  const g = Math.max(.1, +$('goal').value || 12), t = target(S, g * 30.44);
+  $('need').textContent = isFinite(t.need) ? num(t.need, 3) + ' mAh' : 'Not possible';
+  $('slow').textContent = t.every == null ? 'Not possible' : t.every <= Math.max(r.awake, 1) ? 'Any interval' : secs(t.every);
+  $('undo').disabled = !past.length; draw(r);
+  try { localStorage.setItem(KEY, JSON.stringify({S, unit, goal: $('goal').value})); } catch {}
+}
+function draw(r) {
+  const W = $('plot').clientWidth || 600, H = 240, L = 58, R = W - 8, T = 26, B = H - 30, lo = -3, hi = 3;
+  const y = m => B - (Math.max(lo, Math.min(hi, Math.log10(Math.max(m, 1e-3)))) - lo) / (hi - lo) * (B - T);
+  const wake = r.asleep > 0 ? L + (R - L) * .68 : R, X = [], names = [];
+  let x = L, out = '', path = '';
+  for (let e = lo; e <= hi; e++) out += `<line x1="${L}" x2="${R}" y1="${y(10 ** e)}" y2="${y(10 ** e)}" stroke="var(--line)" stroke-width=".6"/><text x="${L - 8}" y="${y(10 ** e) + 4}" text-anchor="end">${e === 3 ? '1 A' : amp(10 ** e)}</text>`;
+  const extra = r.floor - 0, part = r.drains.filter(d => d.k === 'part' || d.k === 'reg').reduce((a, d) => a + d.d / 24, 0);
+  const segs = r.steps.filter(p => p.s > 0).map(p => ({n: p.name, m: p.ma + part, w: p.s / (r.awake || 1) * (wake - L), s: p.s}));
+  if (r.asleep > 0) segs.push({n: 'Asleep', m: extra, w: R - wake, s: r.asleep});
+  segs.forEach((g, i) => { path += `${i ? 'L' : 'M'}${x},${y(g.m)}L${x + g.w},${y(g.m)}`; const t = g.n.length * 7.2 < g.w - 8 ? `<text x="${x + 6}" y="${y(g.m) - 8}" style="fill:var(--ink)">${esc(g.n)}</text>` : ''; out += t; X.push([x, x + g.w, g]); x += g.w; });
+  if (r.asleep > 0) out += `<path d="M${wake + (R - wake) / 2 - 5},${B + 6}l4,-12m4,12l4,-12" stroke="var(--ink)" fill="none"/><text x="${R}" y="${H - 6}" text-anchor="end">${secs(r.asleep)} asleep</text>`;
+  out += `<text x="${L}" y="${H - 6}">${secs(r.awake)} awake</text><path d="${path}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round"/>`;
+  $('plot').innerHTML = out;
+  const say = g => $('tip').textContent = g ? `${g.n}: ${amp(g.m)} for ${secs(g.s)}` : '';
+  say(segs.reduce((a, g) => !a || g.m > a.m ? g : a, null));
+  $('plot').onpointermove = $('plot').onpointerdown = e => { const q = e.clientX - $('plot').getBoundingClientRect().left, h = X.find(v => q >= v[0] && q <= v[1]); if (h) say(h[2]); };
+}
+// Typing in one field counts as a single undo step.
+function edit(id, f) { if (id !== lastField || !id) { past.push(JSON.stringify(S)); if (past.length > 60) past.shift(); } lastField = id; f(); show(); }
+// Puts the saved value back when a field is left blank or out of range. Redrawing the form here would lose focus while tabbing.
+const m2 = id => { const m = id.match(/^s(\d+)-(s|ma)$/); return String(m ? (m[2] === 's' ? S.steps[m[1]].s : +stepMa(S, S.steps[m[1]]).toPrecision(4)) : id === 'every' ? +(S.every / unit).toPrecision(6) : id === 'sleep' ? S.sleep ?? BOARDS[S.board].sleep : S[id] ?? ''); };
+const all = f => { edit('', f); form(); };
+const val = (e, lo, hi) => { const v = parseFloat(e.value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
+$('form').addEventListener('input', e => {
+  const t = e.target, id = t.id, m = id.match(/^s(\d+)-(name|s|ma)$/);
+  const lim = {cap: [1, 1e7], usable: [1, 100], loss: [0, 99]};
+  if (lim[id]) { const v = val(t, ...lim[id]); if (v != null) edit(id, () => S[id] = v); }
+  else if (id === 'every') { const v = val(t, 0, 1e7); if (v != null) edit(id, () => S.every = v * unit); }
+  else if (id === 'sleep') { const v = val(t, 0, 1e7); edit(id, () => S.sleep = v); }
+  else if (m) { const p = S.steps[+m[1]]; if (m[2] === 'name') edit(id, () => p.name = t.value || 'Step'); else { const v = val(t, 0, 1e6); if (v != null) { edit(id, () => p[m[2]] = v); if (m[2] === 'ma') $(`s${m[1]}-kind`).value = 'own'; } } }
+});
+$('form').addEventListener('change', e => {
+  const t = e.target, id = t.id, m = id.match(/^s(\d+)-kind$/);
+  if (id === 'board') all(() => { S.board = t.value; S.sleep = null; const ok = kinds(); for (const p of S.steps) if (p.ma == null && !ok.includes(p.kind)) { const was = KINDS[p.kind]; p.kind = BOARDS[S.board].radio; if (/^Send/.test(p.name)) p.name = 'Send over ' + {wifi:'Wi-Fi', ble:'Bluetooth', lora:'LoRa'}[p.kind]; } });
+  else if (id === 'batt') all(() => { S.batt = t.value; S.cap = BATTS[t.value].cap; S.loss = BATTS[t.value].loss; });
+  else if (id === 'reg') all(() => S.reg = t.value);
+  else if (id === 'gate') all(() => S.gate = t.checked);
+  else if (id === 'unit') { const v = val($('every'), 0, 1e7) || 0; unit = +t.value; all(() => S.every = v * unit); }
+  else if (t.dataset.part) all(() => S.parts = t.checked ? [...S.parts, t.dataset.part] : S.parts.filter(k => k !== t.dataset.part));
+  else if (m) all(() => { const p = S.steps[+m[1]]; if (t.value === 'own') p.ma = +stepMa(S, p).toPrecision(4); else { p.kind = t.value; p.ma = null; } });
+  else { const p = m2(id); if (p) t.value = p; }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const m = b.id.match(/^(?:s(\d+)-del|fix(\d))$/);
+  if (m && m[1]) all(() => S.steps.splice(+m[1], 1));
+  else if (m) { const f = F[+m[2]]; unit = null; all(() => S = clone(f.s)); }
+  else if (b.id === 'add') { all(() => S.steps.push({name: 'New step', kind: 'cpu', s: 1, ma: null})); $(`s${S.steps.length - 1}-name`).focus(); }
+  else if (b.id === 'reset') { unit = null; all(() => S = clone(START)); }
+  else if (b.id === 'undo' && past.length) { S = JSON.parse(past.pop()); lastField = ''; unit = null; form(); show(); }
+  else if (b.id === 'copy') {
+    const r = calc(S), own = BOARDS[S.board].own;
+    const text = [`Battery life: ${span(r.days)}`, `${BOARDS[S.board].n}, ${BATTS[S.batt].n} (${num(S.cap, 5)} mAh, ${S.usable}% usable)${own ? '' : ', ' + REGS[S.reg].n}`, `Wakes every ${secs(r.cycle)}, awake ${secs(r.awake)}, average ${amp(r.avg)}`, ...r.drains.filter(d => d.d > 0).map(d => `  ${d.n}: ${num(d.d, 3)} mAh a day`), ...check(S).map(x => (x.bad ? 'Problem: ' : 'Note: ') + x.t)].join('\n');
+    const done = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy summary', 1800); };
+    try { navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copy blocked')); } catch { done('Copy blocked'); }
+  }
+});
+$('goal').addEventListener('input', show);
+const SRC = [
+  ['ESP32 module', 'Deep sleep 10 µA, Wi-Fi send 240 mA, receive 100 mA, Bluetooth 130 mA', 'd', U.esp32], ['ESP32 awake, radio off', '50 mA, inside the datasheet range of 30 to 68 mA', 'd', U.esp32],
+  ['ESP32-DevKitC V4', 'Deep sleep 3.8 mA at 5 V', 'm', U.luc], ['FireBeetle ESP32', 'Deep sleep 10 µA at 5 V', 'm', U.luc],
+  ['NodeMCU ESP-32S', 'Deep sleep 4.7 mA, awake 64.6 mA at 5 V', 'm', U.gri], ['LOLIN32 V1.0.0', 'Deep sleep 130 µA, awake 55.7 mA at 3.7 V', 'm', U.gri],
+  ['DevKitC and FireBeetle awake', '65 mA and 56 mA, taken from similar boards', 'e'], ['ESP32-C3 module', 'Deep sleep 5 µA, awake 28 mA, Wi-Fi send 335 mA, receive 84 mA', 'd', U.c3],
+  ['ESP8266 module', 'Deep sleep 20 µA, awake 15 mA, Wi-Fi send 170 mA, receive 56 mA', 'd', U.e8266], ['nRF52840', 'Sleep with timer 1.5 µA, 52 µA per MHz at 64 MHz, radio 4.8 mA', 'd', U.nrf],
+  ['ATmega328P asleep', '6 µA with watchdog, measured at 5 V 16 MHz', 'm', U.spark], ['ATmega328P awake, Arduino Uno', '4 mA awake; Uno 45 mA awake and 30 mA asleep', 'e'],
+  ['Raspberry Pi Pico asleep', '1.3 mA at 5 V', 'd', U.pico], ['Raspberry Pi Pico awake', '25 mA at 5 V', 'e'], ['Raspberry Pi Pico 2', '148 µA in state P1.7, 12.4 mA running, at 5 V', 'd', U.pico2],
+  ['LoRa radio, SX1276', '29 mA sending at +13 dBm', 'd', U.sx], ['BME280', '0.714 mA maximum while measuring, 0.1 µA asleep', 'd', U.bme], ['DS18B20', '1 mA converting, 0.75 µA standby. A 12-bit reading takes 0.75 s', 'd', U.ds18],
+  ['AM312 motion sensor', '14.2 µA idle', 'm', U.am312], ['DHT22, soil probe, OLED, GPS, power LED', '50 µA, 5 mA, 10 µA, 40 mA, 1.5 mA on standby', 'e'],
+  ['MCP1700', '1.6 µA, 178 mV dropout at 250 mA, 6 V input limit', 'd', U.mcp], ['AMS1117', '5 mA, 1.1 V dropout', 'd', U.ams], ['HT7333, buck-boost', '4 µA; 15 µA and 90% efficient', 'e'],
+  ['Battery capacity, self-discharge, peak current', 'Typical values for each type. Use the figures printed on your cell', 'e'], ['Lowest supply voltage of each dev board', '3.3 V plus the regulator drop', 'e']];
+$('src').innerHTML = SRC.map(([a, b, k, u]) => `<tr><td><strong>${esc(a)}</strong></td><td>${esc(b)}</td><td>${k === 'e' ? 'Estimate' : `<a href="${u}">${k === 'd' ? 'Datasheet' : 'Measured'}</a>`}</td></tr>`).join('');
+
+function start(d) {
+  let o = d && d.S ? d : null;
+  if (!o) try { o = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (o && o.S && BOARDS[o.S.board] && BATTS[o.S.batt] && REGS[o.S.reg] && Array.isArray(o.S.steps)) { S = o.S; unit = o.unit; if (o.goal) $('goal').value = o.goal; if (Array.isArray(o.past)) past = o.past; }
+  form(); show();
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({S, unit, goal: $('goal').value, past}));
+hot?.ready ? hot.ready(start) : start(hot?.data);
+const ro = new ResizeObserver(() => draw(calc(S))); ro.observe($('plot'));
+}
+</script></body></html>

@@ -1,0 +1,15 @@
+{
+  "name": "battery-drain-bench",
+  "version": "0.1.0",
+  "description": "Estimate how long a battery-powered ESP32, Arduino or sensor project lasts, and what drains it",
+  "type": "module",
+  "exports": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "bin": {"battery-drain": "bin/cli.js"},
+  "files": ["src/index.js", "src/index.d.ts", "bin"],
+  "scripts": {"build": "node build.js", "test": "node --test"},
+  "engines": {"node": ">=18"},
+  "keywords": ["esp32", "arduino", "battery", "deep-sleep", "iot", "low-power", "power-budget"],
+  "repository": "github:DarshanKumar2004/battery-drain-bench",
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+{
+  "board": "esp32",
+  "batt": "li18650",
+  "reg": "mcp1700",
+  "parts": ["bme280"],
+  "every": 900,
+  "steps": [
+    {"name": "Boot", "kind": "cpu", "s": 0.5},
+    {"name": "Read sensors", "kind": "sens", "s": 0.2},
+    {"name": "Send over Wi-Fi", "kind": "wifi", "s": 3}
+  ]
+}

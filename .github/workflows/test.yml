@@ -9,4 +9,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - run: test/firmware.sh
+      - run: cmake -S . -B /tmp/b && cmake --build /tmp/b
       - run: npm test
+  boards:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {board: uno, example: BasicTracking}
+          - {board: esp32dev, example: BasicTracking}
+          - {board: esp32dev, example: ESP32DeepSleep}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install platformio==6.1.18
+      - run: pio ci --lib . --board ${{ matrix.board }} --keep-build-dir --build-dir /tmp/pio examples/${{ matrix.example }}/${{ matrix.example }}.ino
+      - name: Library size
+        run: |
+          size=$(find ~/.platformio/packages -name '*-size' -path '*bin*' | head -1)
+          find /tmp/pio -name 'drain_bench.c.o' -exec "$size" {} +

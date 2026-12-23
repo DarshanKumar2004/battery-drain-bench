@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {BOARDS, BATTS, REGS, PARTS, estimate, warnings, improvements, forTarget} from '../src/index.js';
+import {BOARDS, BATTS, REGS, PARTS, estimate, warnings, improvements, forTarget} from '../js/index.js';
 const near = (x, y, t = 0.01) => assert.ok(Math.abs(x / y - 1) < t, `${x} is not near ${y}`);
 const base = {board: 'esp32', reg: 'none', cap: 1000, usable: 100, loss: 0, every: 3600, steps: [{name: 'x', s: 3.6, ma: 100}]};
 const node = {board: 'devkit', parts: ['bme280'], steps: [{kind: 'cpu', s: 0.5}, {kind: 'sens', s: 0.2}, {kind: 'wifi', s: 3}]};

@@ -1,0 +1,12 @@
+{
+  "name": "battery-drain-bench",
+  "version": "0.2.0",
+  "description": "Tracks how much battery each component uses while your project runs",
+  "keywords": "battery, power, telemetry, esp32, low-power",
+  "repository": {"type": "git", "url": "https://github.com/DarshanKumar2004/battery-drain-bench.git"},
+  "license": "MIT",
+  "headers": "drain_bench.h",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {"srcDir": "src", "includeDir": "src"}
+}

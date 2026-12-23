@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {readFileSync} from 'node:fs';
-import {estimate, warnings, improvements, BOARDS, BATTS, REGS, PARTS} from '../src/index.js';
+import {estimate, warnings, improvements, BOARDS, BATTS, REGS, PARTS} from '../js/index.js';
 const a = process.argv.slice(2), file = a.find(x => !x.startsWith('-'));
 if (a.includes('--list')) {
   for (const [t, o] of Object.entries({board: BOARDS, batt: BATTS, reg: REGS, parts: PARTS})) { console.log(t); for (const k in o) console.log(`  ${k.padEnd(12)}${o[k].n}`); }

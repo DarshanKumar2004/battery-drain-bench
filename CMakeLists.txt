@@ -1,0 +1,10 @@
+# Works as an ESP-IDF component, or with add_subdirectory() in any other CMake project.
+if(ESP_PLATFORM)
+  idf_component_register(SRCS "src/drain_bench.c" INCLUDE_DIRS "src")
+else()
+  cmake_minimum_required(VERSION 3.10)
+  project(drain_bench C)
+  add_library(drain_bench STATIC src/drain_bench.c)
+  target_include_directories(drain_bench PUBLIC src)
+  set_target_properties(drain_bench PROPERTIES C_STANDARD 99)
+endif()
